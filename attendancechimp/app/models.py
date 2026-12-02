@@ -26,6 +26,9 @@ import logging
 import string
 import random
 
+from PIL import Image
+from pyzbar.pyzbar import decode, ZBarSymbol
+
 logger = logging.getLogger(__name__) # set up tracking, auditing, and debugging
                                                                # allows using logger.warning(), logger.error(), 
                                                                # logger.info(), etc. Better than print() for debuggin... 
@@ -155,4 +158,18 @@ def getUploadsForCourse(course):
 
     return valid_uploads
 
+def decodeQR(image):
+    try:
+        img = Image.open(image)
+        codes = decode(img, symbols=[ZBarSymbol.QRCODE])
 
+        if codes:
+            return codes[0].data.decode("utf-8")
+
+        return None
+
+    except (OSError, ValueError):
+        return None
+
+    finally:
+        image.seek(0)

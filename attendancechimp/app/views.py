@@ -8,6 +8,8 @@ interact with the database via models.py, and return an HTTP response.
 import io
 import json
 import uuid
+import random
+import string
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -32,6 +34,7 @@ from .models import (
     Lecture,
     QRCodeUpload,
     getUploadsForCourse,
+    decodeQR
 )
 
 # from .models import (InstructorProfile, StudentProfile, Course, Enrollment,
@@ -194,10 +197,17 @@ def createLecture(request):
     if course is None:
         return HttpResponse(status=400)
 
+    qrdata = request.POST.get("qrdata")
+
+    if qrdata is None:
+        qrdata = ''.join(random.choices(
+            string.ascii_letters + string.digits, k=16
+        ))
+
     Lecture.objects.create(
         course=course,
         date=timezone.localdate(),
-        qr_identifier=str(uuid.uuid4())
+        qr_identifier=qrdata
     )
 
     return HttpResponse(status=200)
@@ -219,12 +229,25 @@ def createQRCodeUpload(request):
     if image is None:
         return HttpResponse(status=400)
 
+    qrdata = decodeQR(image)
+
+    lecture = None
+
+    if qrdata is not None:
+        lecture = Lecture.objects.filter(
+            qr_identifier=qrdata
+        ).first()
+
     QRCodeUpload.objects.create(
         student=student,
-        image=image
+        image=image,
+        lecture=lecture
     )
 
-    return HttpResponse(status=200)
+    if lecture is None:
+        return JsonResponse({"error": "Invalid QR code"}, status=400)
+
+    return JsonResponse({"status": "ok"}, status=200)
 
 def dumpUploads(request):
     if not request.user.is_authenticated:
